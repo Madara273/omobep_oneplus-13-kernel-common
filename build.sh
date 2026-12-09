@@ -279,8 +279,6 @@ make_defconfig(){
 	echo -e "${YELLOW}------------------------------${NC}"
 	echo -e "${YELLOW} Generating kernel configuration...${NC}"
 	make $FINAL_KERNEL_BUILD_PARA "$DEFCONFIG_NAME" || return 1
-	# Match the working Image-only build, without modifying the source defconfig.
-	scripts/config --file "$TARGET_OUT/.config" -d LTO_CLANG_THIN -d LTO_CLANG_FULL -e LTO_NONE -e CC_OPTIMIZE_FOR_PERFORMANCE -d CC_OPTIMIZE_FOR_PERFORMANCE_O3
 	make $FINAL_KERNEL_BUILD_PARA olddefconfig || return 1
 	for symbol in CONFIG_KSU=y CONFIG_NR_CPUS=32; do
 		grep -qx "$symbol" "$TARGET_OUT/.config" || { echo "Missing required config: $symbol" >&2; return 1; }
