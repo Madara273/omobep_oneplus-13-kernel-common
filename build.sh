@@ -309,6 +309,14 @@ build_kernel() {
 	# ---- Time tracking ----
 	START_SEC=$(date +%s)
 
+	# KernelSU Next needs the generated UAPI headers to build its preinit runner.
+	echo -e "${YELLOW}Preparing UAPI headers for KernelSU Next preinit...${NC}"
+	make $FINAL_KERNEL_BUILD_PARA headers 2>&1 | tee -a "$LOG_FILE" || return 1
+	[[ -s "$TARGET_OUT/usr/include/linux/unistd.h" ]] || {
+		echo "KernelSU Next preinit UAPI headers were not generated: $TARGET_OUT/usr/include/linux/unistd.h" >&2
+		return 1
+	}
+
 	TIME_COLOR="$BLUE"
 
 	declare -A COLORS=(
