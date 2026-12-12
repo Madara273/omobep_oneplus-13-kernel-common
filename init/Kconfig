@@ -107,7 +107,16 @@ config CC_HAS_ASM_INLINE
 config CC_HAS_NO_PROFILE_FN_ATTR
 	def_bool $(success,echo '__attribute__((no_profile_instrument_function)) int x();' | $(CC) -x c - -c -o /dev/null -Werror)
 
+config DISABLE_CLANG_COUNTED_BY
+	bool "Disable Clang counted_by annotations"
+	depends on CC_IS_CLANG && CLANG_VERSION >= 190103
+	help
+	  Omit counted_by annotations when comparing a newer Clang build
+	  with a kernel built using Clang 18. This can reduce bounds checking
+	  for flexible array members. Leave disabled for normal builds.
+
 config CC_HAS_COUNTED_BY
+	depends on !DISABLE_CLANG_COUNTED_BY
 	# TODO: when gcc 15 is released remove the build test and add
 	# a gcc version check
 	def_bool $(success,echo 'struct flex { int count; int array[] __attribute__((__counted_by__(count))); };' | $(CC) $(CLANG_FLAGS) -x c - -c -o /dev/null -Werror)
