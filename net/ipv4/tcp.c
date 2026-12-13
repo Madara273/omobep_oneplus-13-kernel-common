@@ -3132,6 +3132,7 @@ int tcp_disconnect(struct sock *sk, int flags)
 	tp->rx_opt.dsack = 0;
 	tp->rx_opt.num_sacks = 0;
 	tp->rcv_ooopack = 0;
+	tp->fast_ack_mode = 0;
 
 
 	/* Clean up fastopen related fields */
@@ -3827,6 +3828,8 @@ void tcp_get_info(struct sock *sk, struct tcp_info *info)
 		info->tcpi_options |= TCPI_OPT_ECN;
 	if (tp->ecn_flags & TCP_ECN_SEEN)
 		info->tcpi_options |= TCPI_OPT_ECN_SEEN;
+	if (tp->ecn_flags & TCP_ECN_LOW)
+		info->tcpi_options |= TCPI_OPT_ECN_LOW;
 	if (tp->syn_data_acked)
 		info->tcpi_options |= TCPI_OPT_SYN_DATA;
 
@@ -4002,6 +4005,23 @@ struct sk_buff *tcp_get_timestamping_opt_stats(const struct sock *sk,
 	return stats;
 }
 
+size_t tcp_get_cc_info(struct sock *sk, u32 ext, int *attr,
+		       union tcp_cc_diag *info)
+{
+	const struct tcp_congestion_ops *ops = READ_ONCE(inet_csk(sk)->icsk_ca_ops);
+
+#ifdef CONFIG_TCP_CONG_BBR3
+	if (ops == &tcp_bbr3_cong_ops)
+		return bbr3_get_info(sk, ext, attr, &info->bbr3);
+#endif
+	if (ops && ops->get_info)
+		return ops->get_info(sk, ext, attr, &info->legacy);
+	return 0;
+}
+#if IS_MODULE(CONFIG_INET_DIAG)
+EXPORT_SYMBOL_GPL(tcp_get_cc_info);
+#endif
+
 int do_tcp_getsockopt(struct sock *sk, int level,
 		      int optname, sockptr_t optval, sockptr_t optlen)
 {
@@ -4075,17 +4095,16 @@ int do_tcp_getsockopt(struct sock *sk, int level,
 		return 0;
 	}
 	case TCP_CC_INFO: {
-		const struct tcp_congestion_ops *ca_ops;
-		union tcp_cc_info info;
-		size_t sz = 0;
+		union tcp_cc_diag info;
+		size_t sz;
 		int attr;
 
 		if (copy_from_sockptr(&len, optlen, sizeof(int)))
 			return -EFAULT;
 
-		ca_ops = icsk->icsk_ca_ops;
-		if (ca_ops && ca_ops->get_info)
-			sz = ca_ops->get_info(sk, ~0U, &attr, &info);
+		rcu_read_lock();
+		sz = tcp_get_cc_info(sk, ~0U, &attr, &info);
+		rcu_read_unlock();
 
 		len = min_t(unsigned int, len, sz);
 		if (copy_to_sockptr(optlen, &len, sizeof(int)))
