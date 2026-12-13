@@ -565,7 +565,7 @@ static inline bool elv_support_iosched(struct request_queue *q)
 
 /*
  * Only single queues and queues with shared tags get a default scheduler.
- * Prefer Sakura when configured, keeping mq-deadline for zoned devices.
+ * Keep mq-deadline for zoned devices and as a fallback.
  */
 static struct elevator_type *elevator_get_default(struct request_queue *q)
 {
@@ -576,9 +576,11 @@ static struct elevator_type *elevator_get_default(struct request_queue *q)
 	    !blk_mq_is_shared_tags(q->tag_set->flags))
 		return NULL;
 
-#ifdef CONFIG_MQ_IOSCHED_SAKURA_DEFAULT
+#if defined(CONFIG_MQ_IOSCHED_DEFAULT_ADIOS) || defined(CONFIG_MQ_IOSCHED_SAKURA_DEFAULT)
 	if (!blk_queue_is_zoned(q)) {
-		struct elevator_type *e = elevator_find_get(q, "sakura");
+		const char *name = IS_ENABLED(CONFIG_MQ_IOSCHED_DEFAULT_ADIOS) ?
+				   "adios" : "sakura";
+		struct elevator_type *e = elevator_find_get(q, name);
 
 		if (e)
 			return e;
