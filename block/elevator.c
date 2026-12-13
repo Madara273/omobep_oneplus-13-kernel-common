@@ -564,8 +564,8 @@ static inline bool elv_support_iosched(struct request_queue *q)
 }
 
 /*
- * For single queue devices, default to using mq-deadline. If we have multiple
- * queues or mq-deadline is not available, default to "none".
+ * Only single queues and queues with shared tags get a default scheduler.
+ * Prefer Sakura when configured, keeping mq-deadline for zoned devices.
  */
 static struct elevator_type *elevator_get_default(struct request_queue *q)
 {
@@ -576,6 +576,14 @@ static struct elevator_type *elevator_get_default(struct request_queue *q)
 	    !blk_mq_is_shared_tags(q->tag_set->flags))
 		return NULL;
 
+#ifdef CONFIG_MQ_IOSCHED_SAKURA_DEFAULT
+	if (!blk_queue_is_zoned(q)) {
+		struct elevator_type *e = elevator_find_get(q, "sakura");
+
+		if (e)
+			return e;
+	}
+#endif
 	return elevator_find_get(q, "mq-deadline");
 }
 
