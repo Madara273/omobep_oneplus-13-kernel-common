@@ -565,6 +565,14 @@ config HAVE_SCHED_AVG_IRQ
 	depends on IRQ_TIME_ACCOUNTING || PARAVIRT_TIME_ACCOUNTING
 	depends on SMP
 
+config SCHED_CASS
+	bool "Capacity Aware Superset Scheduler"
+	depends on SMP && ARM64
+	help
+	  Rank eligible CPUs by load, capacity and idle latency when the
+	  Android scheduler hooks leave CPU selection to the kernel.
+	  Use the normal scheduler if no candidate is available.
+
 config SCHED_THERMAL_PRESSURE
 	bool
 	default y if ARM && ARM_CPU_TOPOLOGY

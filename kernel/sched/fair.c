@@ -8225,6 +8225,10 @@ unlock:
 	return target;
 }
 
+#ifdef CONFIG_SCHED_CASS
+#include "cass.c"
+#endif
+
 /*
  * select_task_rq_fair: Select target runqueue for the waking task in domains
  * that have the relevant SD flag set. In practice, this is SD_BALANCE_WAKE,
@@ -8247,7 +8251,8 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
 	/* SD_flags and WF_flags share the first nibble */
 	int sd_flag = wake_flags & 0xF;
 
-	if (trace_android_rvh_select_task_rq_fair_enabled() &&
+	if ((trace_android_rvh_select_task_rq_fair_enabled() ||
+	     (IS_ENABLED(CONFIG_SCHED_CASS) && !(sd_flag & SD_BALANCE_EXEC))) &&
 	    !(sd_flag & SD_BALANCE_FORK))
 		sync_entity_load_avg(&p->se);
 	trace_android_rvh_select_task_rq_fair(p, prev_cpu, sd_flag,
@@ -8255,9 +8260,6 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
 	if (target_cpu >= 0)
 		return target_cpu;
 
-	/*
-	 * required for stable ->cpus_allowed
-	 */
 	lockdep_assert_held(&p->pi_lock);
 	if (wake_flags & WF_TTWU) {
 		record_wakee(p);
@@ -8265,7 +8267,17 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
 		if ((wake_flags & WF_CURRENT_CPU) &&
 		    cpumask_test_cpu(cpu, p->cpus_ptr))
 			return cpu;
+	}
 
+#ifdef CONFIG_SCHED_CASS
+	if (!(sd_flag & SD_BALANCE_EXEC)) {
+		target_cpu = sched_cass_select_cpu(p, p->cpus_ptr, prev_cpu,
+						 sync, false);
+		if (target_cpu >= 0)
+			return target_cpu;
+	}
+#endif
+	if (wake_flags & WF_TTWU) {
 		if (sched_energy_enabled()) {
 			new_cpu = find_energy_efficient_cpu(p, prev_cpu, sync);
 			if (new_cpu >= 0)
