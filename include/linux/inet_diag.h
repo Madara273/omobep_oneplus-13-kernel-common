@@ -7,6 +7,19 @@
 
 struct inet_hashinfo;
 
+/* Keep the original congestion control callback buffer ABI intact. */
+union tcp_cc_diag {
+	union tcp_cc_info legacy;
+	struct tcp_bbr3_info bbr3;
+};
+
+size_t tcp_get_cc_info(struct sock *sk, u32 ext, int *attr,
+		       union tcp_cc_diag *info);
+#ifdef CONFIG_TCP_CONG_BBR3
+size_t bbr3_get_info(struct sock *sk, u32 ext, int *attr,
+		     struct tcp_bbr3_info *info);
+#endif
+
 struct inet_diag_handler {
 	void		(*dump)(struct sk_buff *skb,
 				struct netlink_callback *cb,

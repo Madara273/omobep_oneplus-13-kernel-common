@@ -258,7 +258,13 @@ struct tcp_sock {
 	u8	compressed_ack;
 	u8	dup_ack_counter:2,
 		tlp_retrans:1,	/* TLP is a retransmission */
+#ifdef __GENKSYMS__
 		unused:5;
+#else
+		fast_ack_mode:2, /* which fast ack mode ? */
+		tlp_orig_data_app_limited:1, /* app-limited before TLP rtx? */
+		unused:2;
+#endif
 	u32	chrono_start;	/* Start time in jiffies of a TCP chrono */
 	u32	chrono_stat[3];	/* Time in jiffies for chrono_stat stats */
 	u8	chrono_type:2,	/* current chronograph type */
@@ -455,7 +461,11 @@ struct tcp_sock {
 	struct saved_syn *saved_syn;
 
 	ANDROID_OEM_DATA(1);
+#ifdef CONFIG_TCP_CONG_BBR3
+	ANDROID_KABI_USE(1, struct bbr3 __rcu *bbr3_state);
+#else
 	ANDROID_KABI_RESERVE(1);
+#endif
 };
 
 enum tsq_enum {
